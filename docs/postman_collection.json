@@ -1,0 +1,83 @@
+{
+  "info": {
+    "name": "ReachInbox Email Job Scheduler",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for ReachInbox Email Job Scheduler REST API"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api" },
+    { "key": "emailId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Schedule Email (Future)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipient\": \"alice@example.com\",\n  \"subject\": \"Scheduled Greeting\",\n  \"body\": \"Hello from ReachInbox!\",\n  \"scheduledAt\": \"2026-12-31T12:00:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/emails/schedule"
+      }
+    },
+    {
+      "name": "Schedule Email (Immediate)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipient\": \"alice@example.com\",\n  \"subject\": \"Immediate Greeting\",\n  \"body\": \"Sending immediately via BullMQ!\",\n  \"immediate\": true\n}"
+        },
+        "url": "{{baseUrl}}/emails/schedule"
+      }
+    },
+    {
+      "name": "Get Dashboard Stats",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails/stats" }
+    },
+    {
+      "name": "List All Emails",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails?page=1&limit=10" }
+    },
+    {
+      "name": "List Scheduled Emails",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails/scheduled?page=1&limit=10" }
+    },
+    {
+      "name": "List Sent Emails",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails/sent?page=1&limit=10" }
+    },
+    {
+      "name": "List Failed Emails",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails/failed?page=1&limit=10" }
+    },
+    {
+      "name": "Get Email Detail",
+      "request": { "method": "GET", "url": "{{baseUrl}}/emails/{{emailId}}" }
+    },
+    {
+      "name": "Cancel Scheduled Email",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/emails/{{emailId}}" }
+    },
+    {
+      "name": "Retry Failed Email",
+      "request": { "method": "POST", "url": "{{baseUrl}}/emails/{{emailId}}/retry" }
+    },
+    {
+      "name": "Reconcile Outbox & Queue",
+      "request": { "method": "POST", "url": "{{baseUrl}}/emails/reconcile" }
+    }
+  ]
+}
