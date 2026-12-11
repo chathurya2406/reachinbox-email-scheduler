@@ -2,29 +2,46 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env';
-import { getDbPool, closeDatabasePool } from '../config/database';
+import { closeDatabasePool, getDbConnectionConfig, getDbPool } from '../config/database';
 import { logger } from '../utils/logger';
 
-export async function runMigrations(): Promise<void> {
-  // Ensure target database exists before opening the pooled connection
-  const bootstrapConn = await mysql.createConnection({
-    host: env.DB_HOST,
-    port: env.DB_PORT,
-    user: env.DB_USER,
-    password: env.DB_PASSWORD,
-    timezone: 'Z',
-    allowPublicKeyRetrieval: env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL,
-  });
-
+async function resolveSchemaPath(): Promise<string> {
+  const localPath = path.resolve(__dirname, 'schema.sql');
   try {
-    await bootstrapConn.query(
-      `CREATE DATABASE IF NOT EXISTS \`${env.DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-    );
-  } finally {
-    await bootstrapConn.end();
+    await fs.access(localPath);
+    return localPath;
+  } catch {
+    return path.resolve(__dirname, '../../src/db/schema.sql');
+  }
+}
+
+export async function runMigrations(): Promise<void> {
+  const dbConfig = getDbConnectionConfig();
+
+  // Ensure target database exists before opening the pooled connection
+  try {
+    const bootstrapConn = await mysql.createConnection({
+      host: dbConfig.host,
+      port: dbConfig.port,
+      user: dbConfig.user,
+      password: dbConfig.password,
+      timezone: 'Z',
+      allowPublicKeyRetrieval: env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL,
+    });
+
+    try {
+      await bootstrapConn.query(
+        `CREATE DATABASE IF NOT EXISTS \`${dbConfig.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } finally {
+      await bootstrapConn.end();
+    }
+  } catch (err) {
+    // Managed databases (e.g., Railway) pre-create the database and may restrict CREATE DATABASE
+    logger.warn({ err }, 'Skipping CREATE DATABASE step; assuming target database already exists');
   }
 
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const schemaPath = await resolveSchemaPath();
   const rawSql = await fs.readFile(schemaPath, 'utf-8');
   const statements = rawSql
     .split(/;\s*(?:\r?\n|$)/)

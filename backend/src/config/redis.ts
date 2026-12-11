@@ -3,6 +3,23 @@ import { env } from './env';
 import { logger } from '../utils/logger';
 
 export function getRedisConnectionOptions(): RedisOptions {
+  if (env.REDIS_URL) {
+    const parsed = new URL(env.REDIS_URL);
+    return {
+      host: parsed.hostname,
+      port: Number(parsed.port || 6379),
+      username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+      password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+      tls: parsed.protocol === 'rediss:' ? {} : undefined,
+      // Required by BullMQ so blocking commands do not fail after max retries
+      maxRetriesPerRequest: null,
+      enableReadyCheck: true,
+      retryStrategy(times: number) {
+        return Math.min(times * 200, 5000);
+      },
+    };
+  }
+
   return {
     host: env.REDIS_HOST,
     port: env.REDIS_PORT,

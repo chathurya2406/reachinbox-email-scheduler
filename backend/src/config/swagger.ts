@@ -8,6 +8,10 @@ export const swaggerDocument = {
   },
   servers: [
     {
+      url: '/',
+      description: 'Current server',
+    },
+    {
       url: 'http://localhost:4000',
       description: 'Local development server',
     },
